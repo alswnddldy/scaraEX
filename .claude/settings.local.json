@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pio run:*)",
+      "Bash(platformio run:*)",
+      "Bash(python -m platformio run:*)",
+      "Bash(pip install:*)",
+      "Bash(powershell \"Get-ChildItem ''C:\\\\Users\\\\user\\\\.platformio\\\\packages\\\\framework-arduinoststm32\\\\variants\\\\'' | Select-Object -First 30 Name\")",
+      "Bash(powershell:*)",
+      "Bash(cmd /c \"dir /b C:\\\\Users\\\\user\\\\.platformio\\\\packages\\\\framework-arduinoststm32\\\\variants\\\\ | findstr F407\")",
+      "Bash(python:*)",
+      "Bash(echo:*)"
+    ]
+  }
+}

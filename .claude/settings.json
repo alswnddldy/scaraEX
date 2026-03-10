@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//c//**)",
+      "Read(//e//**)",
+      "Read(//e/pro1/Marlin-2.1.2.5/Marlin/src/pins/stm32f4/**)",
+      "Read(//e/pro1/Marlin-2.1.2.5/**)"
+    ]
+  }
+}
