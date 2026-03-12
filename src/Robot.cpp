@@ -17,18 +17,20 @@ static HardwareTimer *timerM3 = NULL;
 // ---------------------------------------------------------
 void M1_Handler() {
     if (dir_M1 == 0) return;
-    digitalWrite(M1_DIR_PIN, (dir_M1 > 0) ? HIGH : LOW);
+    digitalWrite(M1_DIR_PIN, (dir_M1 > 0) ? LOW : HIGH);
+    delayMicroseconds(1);
     digitalWrite(M1_STEP_PIN, HIGH);
-    for (volatile int i = 0; i < 10; i++);
+    delayMicroseconds(2);
     digitalWrite(M1_STEP_PIN, LOW);
     position_M1 += dir_M1;
 }
 
 void M2_Handler() {
     if (dir_M2 == 0) return;
-    digitalWrite(M2_DIR_PIN, (dir_M2 > 0) ? LOW : HIGH);
+    digitalWrite(M2_DIR_PIN, (dir_M2 > 0) ? HIGH : LOW);
+    delayMicroseconds(1);
     digitalWrite(M2_STEP_PIN, HIGH);
-    for (volatile int i = 0; i < 10; i++);
+    delayMicroseconds(2);
     digitalWrite(M2_STEP_PIN, LOW);
     position_M2 += dir_M2;
 }
@@ -36,8 +38,9 @@ void M2_Handler() {
 void M3_Handler() {
     if (dir_M3 == 0) return;
     digitalWrite(M3_DIR_PIN, (dir_M3 > 0) ? LOW : HIGH);
+    delayMicroseconds(1);
     digitalWrite(M3_STEP_PIN, HIGH);
-    for (volatile int i = 0; i < 10; i++);
+    delayMicroseconds(2);
     digitalWrite(M3_STEP_PIN, LOW);
     position_M3 += dir_M3;
 }
@@ -265,21 +268,24 @@ void homeAxis(int axisID) {
         alreadyPressed = true;
         SerialUSB.println("Switch already pressed. Clearing for precision homing...");
         
-        // 스위치가 해제될 때까지만 천천히 후퇴
-        while (digitalRead(pin) == activeState) {
+        // 스위치가 해제될 때까지만 천천히 후퇴 (최대 5초)
+        unsigned long backoff_start = millis();
+        while (digitalRead(pin) == activeState && millis() - backoff_start < 5000) {
             switch(axisID) {
                 case 1: setMotorM1Speed(-dir * HOMING_SLOW_SPEED, 200, 0); break;
                 case 2: setMotorM2Speed(-dir * HOMING_SLOW_SPEED, 200, 0); break;
                 case 3: setMotorM3Speed(-dir * HOMING_SLOW_SPEED, 200, 0); break;
             }
-            delay(1); 
+            delay(1);
         }
-        delay(500); // 확실한 이격을 위한 짧은 여유
-        
-        // 정지
         speed_M1 = 0; speed_M2 = 0; speed_M3 = 0;
         setMotorM1Speed(0, 200, 0); setMotorM2Speed(0, 200, 0); setMotorM3Speed(0, 200, 0);
-        delay(500);
+        if (digitalRead(pin) == activeState) {
+            SerialUSB.print("ERROR: Axis "); SerialUSB.print(axisID);
+            SerialUSB.println(" cannot release switch.");
+            return;
+        }
+        delay(300);
     }
 
     // 1 & 2단계를 조건부로 실행 (이미 눌려있지 않았을 때만 고속 접근 실행)
@@ -379,7 +385,7 @@ void safetyZLift() {
     SerialUSB.println("mm...");
 
     while (abs(position_M3 - start_pos) < target_steps) {
-        setMotorM3Speed(-HOMING_DIR_M3 * 700, 200, 0);
+        setMotorM3Speed(-HOMING_DIR_M3 * 400, 1000, 0);
         delay(1);
     }
 
@@ -405,9 +411,29 @@ void runHomingSequence() {
     motorsCalibration(); // 리미트 스위치 위치를 step 0 기준점으로 설정
 
 // 호밍 후 팔을 완전히 펴서 정면 방향으로 정렬 (좌표: 0, 350)
-    setAxis_1_2(0.0f, 141.7f); // End:(0, 350)
+    setAxis_1_2(0.0f, -141.7f); // End:(0, 350)
     setSpeedAcc();           // 이동 속도 설정
     
     // 이동이 완료될 때까지 대기
     working = true;
+    long dbg_last = millis();
+    while (working) {
+        long t = micros();
+        if (t - timer_old >= 1000) {
+            timer_old = t;
+            positionControl(1000);
+        }
+        if (millis() - dbg_last > 500) {
+            dbg_last = millis();
+            SerialUSB.print("[DEBUG] pos M1:"); SerialUSB.print(position_M1);
+            SerialUSB.print(" M2:"); SerialUSB.print(position_M2);
+            SerialUSB.print(" dir M1:"); SerialUSB.print(dir_M1);
+            SerialUSB.print(" M2:"); SerialUSB.println(dir_M2);
+        }
+    }
+
+    // 이 위치를 좌표 원점으로 설정 후 (0, 350, 0)을 타겟으로 고정
+    motorsCalibration();
+    setXYZ(0.0f, 350.0f, 0.0f);
+    SerialUSB.println("=== Origin set at (0, 350, 0) ===");
 }

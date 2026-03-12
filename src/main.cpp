@@ -66,7 +66,7 @@ uint8_t trajectory_point = 0;
 bool trajectory_mode = false;
 
 // 타이밍 변수
-static long timer_old = 0;
+long timer_old = 0;
 static long timer_value = 0;
 static int dt = 0;
 static long loop_counter = 0;
@@ -103,11 +103,45 @@ void setAxis3(float h) {
 }
 
 void setSpeedAcc() {
-    target_speed_M1 = config_speed_M1;
-    target_speed_M2 = config_speed_M2;
+    int32_t delta_M1 = abs((int32_t)target_position_M1 - position_M1);
+    int32_t delta_M2 = abs((int32_t)target_position_M2 - position_M2);
+    int32_t max_delta = max(delta_M1, delta_M2);
+
+    if (max_delta > 0) {
+        // 두 축이 동시에 도착하도록 비례 속도 적용
+        // dominant 축(더 긴 경로)이 max speed, 나머지는 비율로 축소
+        long t_M1 = (long)delta_M1 * config_speed_M2;  // delta_M1/config_speed_M1 비교용
+        long t_M2 = (long)delta_M2 * config_speed_M1;
+
+        if (t_M1 >= t_M2) {
+            // M1이 bottleneck
+            target_speed_M1 = config_speed_M1;
+            target_speed_M2 = (delta_M1 > 0)
+                ? (int16_t)max(10L, (long)config_speed_M1 * delta_M2 / delta_M1)
+                : 0;
+            target_acceleration_M1 = config_acceleration_M1;
+            target_acceleration_M2 = (delta_M1 > 0)
+                ? max(1.0f, (float)config_acceleration_M1 * delta_M2 / delta_M1)
+                : config_acceleration_M2;
+        } else {
+            // M2가 bottleneck
+            target_speed_M2 = config_speed_M2;
+            target_speed_M1 = (delta_M2 > 0)
+                ? (int16_t)max(10L, (long)config_speed_M2 * delta_M1 / delta_M2)
+                : 0;
+            target_acceleration_M2 = config_acceleration_M2;
+            target_acceleration_M1 = (delta_M2 > 0)
+                ? max(1.0f, (float)config_acceleration_M2 * delta_M1 / delta_M2)
+                : config_acceleration_M1;
+        }
+    } else {
+        target_speed_M1 = config_speed_M1;
+        target_speed_M2 = config_speed_M2;
+        target_acceleration_M1 = config_acceleration_M1;
+        target_acceleration_M2 = config_acceleration_M2;
+    }
+
     target_speed_M3 = config_speed_M3;
-    target_acceleration_M1 = config_acceleration_M1;
-    target_acceleration_M2 = config_acceleration_M2;
     target_acceleration_M3 = config_acceleration_M3;
 }
 

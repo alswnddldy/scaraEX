@@ -69,8 +69,8 @@
 #define HOMING_FAST_SPEED   1000    // 스위치 찾으러 갈 때 속도
 #define HOMING_SLOW_SPEED   300     // 정밀 보정 속도
 #define HOMING_BACKOFF      200     // 스위치 찍고 물러날 스텝 수
-#define HOMING_DIR_M1       -1      // 호밍 방향 (-1: 감소 방향, 1: 증가 방향)
-#define HOMING_DIR_M2       -1
+#define HOMING_DIR_M1       1       // 호밍 방향 (-1: 감소 방향, 1: 증가 방향)
+#define HOMING_DIR_M2       1
 #define HOMING_DIR_M3       -1      // Z축은 기구 구조에 따라 위(1) 또는 아래(-1) 결정
 
 // ---------------------------------------------------------
@@ -93,22 +93,23 @@
 #define M1_AXIS_STEPS_PER_UNIT  177.78f
 #define M2_AXIS_STEPS_PER_UNIT  106.67f
 #define M3_AXIS_STEPS_PER_UNIT  314.96f
-#define AXIS2_AXIS1_CORRECTION  (12.0f / 20.0f)
+#define AXIS2_AXIS1_CORRECTION  (0.0f)
 
 // 각도 제한
 #define ROBOT_MIN_A1    -120.0f
 #define ROBOT_MAX_A1     120.0f
+#define ROBOT_MAX_A2     135.0f
 #define ROBOT_ABSOLUTE_MAX_M1  121
 #define ROBOT_ABSOLUTE_MAX_M2  146
 
 // ---------------------------------------------------------
 // 모터 속도/가속도 제한
 // ---------------------------------------------------------
-#define MAX_SPEED_M1    4000    // 16000 → 4000 (탈조 방지)
-#define MAX_SPEED_M2    4000    // 10000 → 3000
+#define MAX_SPEED_M1    2000    // 16000 → 2000 (탈조 방지)
+#define MAX_SPEED_M2    2000    // 10000 → 2000
 #define MAX_SPEED_M3    3000    // 10000 → 3000
-#define MAX_ACCEL_M1    20      // 40 → 20 (부드러운 가감속)
-#define MAX_ACCEL_M2    20      // 40 → 20
+#define MAX_ACCEL_M1    10      // 40 → 10 (부드러운 가감속)
+#define MAX_ACCEL_M2    10      // 40 → 10
 #define MAX_ACCEL_M3    15      // 30 → 15
 #define MIN_ACCEL_M1    3
 #define MIN_ACCEL_M2    5

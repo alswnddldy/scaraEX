@@ -64,9 +64,9 @@ void ParseMsg(uint8_t interface) {
         newMessage = 1;
         working = true;
 
-        float x_mm = posX / 100.0f;
-        float y_mm = posY / 100.0f;
-        float z_mm = posZ / 100.0f;
+        float x_mm = posX / 10.0f;
+        float y_mm = posY / 10.0f;
+        float z_mm = posZ / 10.0f;
 
         if (setXYZ(x_mm, y_mm, z_mm)) {
             SerialUSB.print("->MSG: JJAP: X=");

@@ -13,8 +13,8 @@ void forwardKinematics(float a1_deg, float a2_deg, float &x_out, float &y_out) {
     float a1 = a1_deg * DEG2RAD;
     float a2 = a2_deg * DEG2RAD;
 
-    x_out = ROBOT_ARM1_LENGTH * cos(a1) + ROBOT_ARM2_LENGTH * cos(a1 + a2);
-    y_out = ROBOT_ARM1_LENGTH * sin(a1) + ROBOT_ARM2_LENGTH * sin(a1 + a2);
+    x_out = -(ROBOT_ARM1_LENGTH * sin(a1) + ROBOT_ARM2_LENGTH * sin(a1 + a2));
+    y_out = ROBOT_ARM1_LENGTH * cos(a1) + ROBOT_ARM2_LENGTH * cos(a1 + a2);
 }
 
 Point2D forwardKinematics(const JointAngles &angles) {
@@ -62,7 +62,7 @@ bool inverseKinematics(float x, float y, float &a1_out, float &a2_out, bool elbo
     // a1 계산
     float k1 = L1 + L2 * cos_a2;
     float k2 = L2 * sin_a2;
-    float a1 = atan2(y, x) - atan2(k2, k1);
+    float a1 = atan2(-x, y) - atan2(k2, k1);
 
     // 라디안 -> 도 변환
     a1_out = a1 * RAD2DEG;

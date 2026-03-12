@@ -33,6 +33,7 @@ extern int8_t dir_M1, dir_M2, dir_M3;
 extern bool M1stopping, M2stopping, M3stopping;
 extern bool working;
 extern float target_angleA1, target_angleA2;
+extern long timer_old;
 
 // ---------------------------------------------------------
 // 함수 선언

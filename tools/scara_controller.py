@@ -22,7 +22,7 @@ ARM1_LENGTH = 200.0  # mm
 ARM2_LENGTH = 150.0  # mm
 A1_MIN = -120.0
 A1_MAX = 120.0
-A2_MIN = -135.0
+A2_MIN = 0.0
 A2_MAX = 135.0
 Z_MIN = 0.0
 Z_MAX = 200.0
@@ -370,7 +370,7 @@ class ScaraController:
             self.log(f"전송 오류: {e}")
 
     def send_position(self):
-        """XYZ 좌표 → 역기구학 계산 → 관절 각도로 이동"""
+        """XYZ 좌표 → 아두이노로 JJAP 명령 전송 (아두이노가 직접 역기구학 연산)"""
         try:
             x = float(self.x_entry.get())
             y = float(self.y_entry.get())
@@ -379,7 +379,7 @@ class ScaraController:
             messagebox.showerror("오류", "올바른 숫자를 입력하세요")
             return
 
-        # 도달 가능 범위 확인
+        # 도달 가능 범위 확인 (소프트 리밋)
         dist = math.sqrt(x*x + y*y)
         max_reach = ARM1_LENGTH + ARM2_LENGTH
         min_reach = abs(ARM1_LENGTH - ARM2_LENGTH)
@@ -388,43 +388,53 @@ class ScaraController:
             messagebox.showwarning("경고", f"도달 불가능한 위치입니다.\n범위: {min_reach:.1f} ~ {max_reach:.1f}mm")
             return
 
-        # 역기구학으로 관절 각도 계산
+        # GUI 화면 갱신 및 시각화를 위해 파이썬 내부에서도 역기구학 계산 (전송용 아님)
         a1, a2 = self.inverse_kinematics(x, y)
-        if a1 is None:
-            messagebox.showwarning("경고", "역기구학 계산 실패")
-            return
+        if a1 is not None:
+            # 슬라이더 업데이트 (on_manual_change 무한루프 방지)
+            self._updating_from_position = True
+            self.a1_var.set(a1)
+            self.a2_var.set(a2)
+            self.z_var.set(z)
+            self._updating_from_position = False
 
-        # 각도 범위 확인
-        if a1 < A1_MIN or a1 > A1_MAX:
-            messagebox.showwarning("경고", f"A1 범위 초과: {a1:.1f}° (범위: {A1_MIN}° ~ {A1_MAX}°)")
-            return
+            # GUI 상태 변수 업데이트
+            self.current_a1 = a1
+            self.current_a2 = a2
+            self.current_z = z
+            self.current_x = x
+            self.current_y = y
 
-        # 슬라이더 업데이트 (on_manual_change 호출 방지)
-        self._updating_from_position = True
-        self.a1_var.set(a1)
-        self.a2_var.set(a2)
-        self.z_var.set(z)
-        self._updating_from_position = False
+            self.pos_label.config(text=f"A1: {a1:.1f}°  A2: {a2:.1f}°  Z: {z:.1f}mm")
+            self.xy_label.config(text=f"X: {x:.1f}mm  Y: {y:.1f}mm")
+            self.update_canvas()
 
-        # 상태 업데이트
-        self.current_a1 = a1
-        self.current_a2 = a2
-        self.current_z = z
-        self.current_x = x
-        self.current_y = y
-
-        self.pos_label.config(text=f"A1: {a1:.1f}°  A2: {a2:.1f}°  Z: {z:.1f}mm")
-        self.xy_label.config(text=f"X: {x:.1f}mm  Y: {y:.1f}mm")
-        self.update_canvas()
-
-        self.log(f"역기구학: ({x:.1f}, {y:.1f}) → A1={a1:.1f}°, A2={a2:.1f}°")
-
-        # JJAM으로 관절 각도 전송
+        # --------------------------------------------------
+        # 핵심 수정: JJAP 메시지로 XYZ 좌표를 아두이노에 직접 전송
+        # --------------------------------------------------
         if self.serial_port and self.is_connected:
+            # 아두이노 프로토콜에 맞게 0.1mm 단위 정수로 변환 (곱하기 10)
+            # (100배 시 y=350mm → 35000 > int16_t 최대값 32767 오버플로우)
+            x_int = int(x * 10)
+            y_int = int(y * 10)
+            z_int = int(z * 10)
             servo1 = self.servo1_var.get()
             servo2 = self.servo2_var.get()
-            self.send_manual(a1, a2, z, servo1, servo2)
-            self.log(f"> JJAM: A1={a1:.1f}°, A2={a2:.1f}°, Z={z:.1f}mm")
+
+            # Big Endian 패킹
+            msg = b'JJAP'
+            msg += struct.pack('>h', x_int)   # X 좌표
+            msg += struct.pack('>h', y_int)   # Y 좌표
+            msg += struct.pack('>h', z_int)   # Z 좌표
+            msg += struct.pack('>h', servo1)  # 서보1
+            msg += struct.pack('>h', servo2)  # 서보2
+            msg += b'\x00' * 6                # MSGMAXLEN(20) 맞춤 패딩
+
+            try:
+                self.serial_port.write(msg)
+                self.log(f"> JJAP: X={x:.1f}mm, Y={y:.1f}mm, Z={z:.1f}mm")
+            except Exception as e:
+                self.log(f"전송 오류: {e}")
         else:
             self.log("(연결 안됨 - 시뮬레이션만)")
 
@@ -461,13 +471,27 @@ class ScaraController:
         scale = min(w, h) / 800
         cx, cy = w // 2, h // 2
 
-        # 작업 영역 그리기 (도달 가능 범위)
-        max_r = (ARM1_LENGTH + ARM2_LENGTH) * scale
-        min_r = abs(ARM1_LENGTH - ARM2_LENGTH) * scale
-        self.canvas.create_oval(cx - max_r, cy - max_r, cx + max_r, cy + max_r,
-                               outline="#ddd", dash=(4, 4))
-        self.canvas.create_oval(cx - min_r, cy - min_r, cx + min_r, cy + min_r,
-                               outline="#ddd", dash=(4, 4))
+        # 실제 작업 영역 (A1: ±120°, A2: 0~135°)
+        ws_points = []
+        # 외곽: a2=0 (완전 신장), A1: -120 → +120
+        for a1 in range(-120, 121, 2):
+            x, y = self.forward_kinematics(a1, 0)
+            ws_points.append((cx + x * scale, cy - y * scale))
+        # 우측: A1=+120, a2: 0 → 135
+        for a2 in range(0, 136, 2):
+            x, y = self.forward_kinematics(120, a2)
+            ws_points.append((cx + x * scale, cy - y * scale))
+        # 내측: a2=135, A1: +120 → -120
+        for a1 in range(120, -121, -2):
+            x, y = self.forward_kinematics(a1, 135)
+            ws_points.append((cx + x * scale, cy - y * scale))
+        # 좌측: A1=-120, a2: 135 → 0
+        for a2 in range(135, -1, -2):
+            x, y = self.forward_kinematics(-120, a2)
+            ws_points.append((cx + x * scale, cy - y * scale))
+        if len(ws_points) >= 3:
+            flat = [coord for pt in ws_points for coord in pt]
+            self.canvas.create_polygon(flat, fill="#eaf4fb", outline="#2980b9", width=1)
 
         # 그리드
         for i in range(-400, 401, 100):

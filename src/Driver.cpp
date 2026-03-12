@@ -39,8 +39,9 @@ void initDriverM1() {
     driverM1.toff(5);                   // 드라이버 활성화 (0=비활성)
     driverM1.rms_current(M1_RMS_CURRENT);
     driverM1.microsteps(M1_MICROSTEPS);
-    driverM1.en_spreadCycle(false);     // StealthChop 모드
+    driverM1.en_spreadCycle(true);     // StealthChop 모드
     driverM1.pwm_autoscale(true);       // 자동 전류 스케일링
+    driverM1.pwm_autograd(true);        // 자동 기울기 조정 (StealthChop 튜닝)
     driverM1.SGTHRS(M1_STALL_VALUE);    // StallGuard 임계값
 
     SerialUSB.print("M1 Driver: ");
@@ -52,8 +53,9 @@ void initDriverM2() {
     driverM2.toff(5);
     driverM2.rms_current(M2_RMS_CURRENT);
     driverM2.microsteps(M2_MICROSTEPS);
-    driverM2.en_spreadCycle(false);
+    driverM2.en_spreadCycle(true);     // StealthChop 모드
     driverM2.pwm_autoscale(true);
+    driverM2.pwm_autograd(true);        // StealthChop 튜닝
     driverM2.SGTHRS(M2_STALL_VALUE);
 
     SerialUSB.print("M2 Driver: ");
@@ -65,8 +67,9 @@ void initDriverM3() {
     driverM3.toff(5);
     driverM3.rms_current(M3_RMS_CURRENT);
     driverM3.microsteps(M3_MICROSTEPS);
-    driverM3.en_spreadCycle(false);
+    driverM3.en_spreadCycle(false);    // StealthChop 유지 (Z축은 저속·저부하)
     driverM3.pwm_autoscale(true);
+    driverM3.pwm_autograd(true);
     driverM3.SGTHRS(M3_STALL_VALUE);
 
     SerialUSB.print("M3 Driver: ");
